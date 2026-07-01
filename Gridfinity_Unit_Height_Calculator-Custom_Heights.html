@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gridfinity U Height Calculator</title>
+<style>
+  :root { --bg:#111827; --panel:#1f2937; --muted:#9ca3af; --text:#f9fafb; --line:#374151; --good:#34d399; --bad:#f87171; --warn:#fbbf24; --accent:#60a5fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1180px; margin:0 auto; padding:24px; }
+  h1 { margin:0 0 8px; font-size:28px; }
+  h2 { margin-top:0; }
+  p { color:var(--muted); line-height:1.45; }
+  .grid { display:grid; grid-template-columns: 360px 1fr; gap:18px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  label { display:block; font-size:13px; color:#d1d5db; margin:12px 0 5px; }
+  input, select { width:100%; padding:10px 11px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--text); font-size:15px; }
+  button { border:0; border-radius:8px; background:var(--accent); color:#08111f; font-weight:700; padding:10px 12px; cursor:pointer; }
+  button.secondary { background:#374151; color:#f9fafb; }
+  button.danger { background:#7f1d1d; color:#fee2e2; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > * { flex:1; }
+  .preset-buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+  th, td { padding:8px 7px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { color:#d1d5db; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .mono { font-family:Consolas, Monaco, monospace; }
+  .good { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .resultBig { font-size:26px; font-weight:800; margin:8px 0 0; }
+  .pill { display:inline-block; padding:3px 8px; border-radius:999px; background:#0b1220; border:1px solid var(--line); color:#d1d5db; font-size:12px; }
+  .small { font-size:12px; color:var(--muted); }
+  .splitRow { display:grid; grid-template-columns: 1.1fr .8fr 48px; gap:8px; margin:8px 0; align-items:center; }
+  .formula { background:#0b1220; border:1px solid var(--line); border-radius:8px; padding:12px; color:#dbeafe; overflow:auto; }
+  .barWrap { height:28px; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:#0b1220; display:flex; margin-top:8px; }
+  .barSeg { height:100%; display:flex; align-items:center; justify-content:center; color:#06121f; font-weight:700; font-size:12px; border-right:1px solid rgba(0,0,0,.2); }
+  .barSeg:last-child { border-right:0; }
+  .copy { font-size:12px; padding:6px 8px; }
+  @media (max-width: 900px){ .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gridfinity Layout Tool U Height Calculator</h1>
+  <p>Companion calculator for <span class="mono">gridfinitylayouttool.com</span>. Enter the maximum available stack height, then pick full / half / quarter / three-quarter / third / two-third bin splits. The output is the exact U value to enter into the existing designer.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Inputs</h2>
+      <label for="targetHeight">Maximum stack height, mm</label>
+      <input id="targetHeight" type="number" step="0.01" value="75.6" />
+      <div class="row">
+        <div><label for="unitHeight">U unit height, mm</label><input id="unitHeight" type="number" step="0.01" value="7.00" /></div>
+        <div><label for="lipHeight">Final top lip, mm</label><input id="lipHeight" type="number" step="0.01" value="4.40" /></div>
+      </div>
+      <div class="row">
+        <div><label for="minU">Minimum U allowed</label><input id="minU" type="number" step="0.25" value="2.00" /></div>
+        <div><label for="displayDecimals">Display decimals</label><select id="displayDecimals"><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></div>
+      </div>
+      <p class="small">Only the final/topmost lip contributes to the finished stack height. No independent rounding is applied, so valid split combinations sum back to the target height.</p>
+      <h3>Split preset</h3>
+      <div class="preset-buttons">
+        <button type="button" data-preset="1">1× Full</button>
+        <button type="button" data-preset="0.5,0.5">2× Half</button>
+        <button type="button" data-preset="0.25,0.25,0.25,0.25">4× Quarter</button>
+        <button type="button" data-preset="0.75,0.25">¾ + ¼</button>
+        <button type="button" data-preset="0.5,0.25,0.25">½ + ¼ + ¼</button>
+        <button type="button" data-preset="0.6666666667,0.3333333333">⅔ + ⅓</button>
+        <button type="button" data-preset="0.3333333333,0.3333333333,0.3333333333">⅓ + ⅓ + ⅓</button>
+        <button type="button" data-preset="0.75,0.25,0.0" class="secondary">Custom start</button>
+      </div>
+      <h3>Custom mix</h3>
+      <div id="splits"></div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="addSplit" class="secondary">Add bin</button>
+        <button type="button" id="normalize" class="secondary">Normalize</button>
+      </div>
+      <button type="button" id="calc" style="width:100%; margin-top:14px">Calculate</button>
+    </section>
+
+    <section class="card">
+      <h2>Results</h2>
+      <div id="status" class="pill">Ready</div>
+      <div class="barWrap" id="bar"></div>
+      <div class="resultBig" id="summary">—</div>
+      <p id="summarySub" class="small">—</p>
+      <table>
+        <thead><tr><th>Bin</th><th>Fraction</th><th>Exact U to enter</th><th>Height contribution</th><th>Status</th><th></th></tr></thead>
+        <tbody id="resultRows"></tbody>
+      </table>
+      <h3>Equations used</h3>
+      <div class="formula mono">
+        Umax = (Htarget − L) / Uheight<br>
+        Ubin = Umax × fraction<br>
+        Hactual = L + Σ(Ubin × Uheight)
+      </div>
+      <h3>Validation checks</h3>
+      <table><tbody id="tests"></tbody></table>
+    </section>
+  </div>
+</main>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const colors = ['#93c5fd','#86efac','#fcd34d','#fca5a5','#c4b5fd','#67e8f9','#fdba74'];
+  let splits = [0.5,0.25,0.25];
+
+  function decimals(){ return parseInt($('displayDecimals').value, 10) || 4; }
+  function fmt(n, d=decimals()){
+    return Number.isFinite(n) ? Number(n.toFixed(d)).toString() : '—';
+  }
+  function fractionLabel(v){
+    const known = [
+      [1,'Full'], [.75,'¾'], [.6666666667,'⅔'], [.5,'½'], [.3333333333,'⅓'], [.25,'¼']
+    ];
+    for (const [k,label] of known) if (Math.abs(v - k) < 0.0005) return label;
+    return fmt(v,4);
+  }
+  function readInputs(){
+    return {
+      H: parseFloat($('targetHeight').value),
+      U: parseFloat($('unitHeight').value),
+      L: parseFloat($('lipHeight').value),
+      minU: parseFloat($('minU').value),
+      splits: splits.slice()
+    };
+  }
+  function renderSplits(){
+    $('splits').innerHTML = '';
+    splits.forEach((v,i)=>{
+      const row = document.createElement('div'); row.className = 'splitRow';
+      row.innerHTML = `<select data-i="${i}" class="sel"><option value="1">Full</option><option value="0.75">Three-quarter</option><option value="0.6666666667">Two-third</option><option value="0.5">Half</option><option value="0.3333333333">Third</option><option value="0.25">Quarter</option><option value="custom">Custom decimal</option></select><input data-i="${i}" class="val" type="number" step="0.01" min="0" value="${v}"><button data-i="${i}" class="danger rem" type="button">×</button>`;
+      $('splits').appendChild(row);
+      const sel = row.querySelector('.sel');
+      const opt = Array.from(sel.options).find(o=>Math.abs(Number(o.value)-v)<0.0005);
+      sel.value = opt ? opt.value : 'custom';
+    });
+    document.querySelectorAll('.sel').forEach(el=>el.onchange=e=>{ const i=+e.target.dataset.i; if(e.target.value!=='custom'){ splits[i]=+e.target.value; renderSplits(); calculate(); }});
+    document.querySelectorAll('.val').forEach(el=>el.oninput=e=>{ splits[+e.target.dataset.i]=parseFloat(e.target.value)||0; calculate(); });
+    document.querySelectorAll('.rem').forEach(el=>el.onclick=e=>{ splits.splice(+e.target.dataset.i,1); if(!splits.length) splits=[1]; renderSplits(); calculate(); });
+  }
+  function calculate(){
+    const {H,U,L,minU,splits} = readInputs();
+    const sumF = splits.reduce((a,b)=>a+b,0);
+    const Umax = (H - L) / U;
+    const rows = [];
+    let sumU = 0;
+    for(let i=0;i<splits.length;i++){
+      const f = splits[i];
+      const exactU = Umax * f;
+      sumU += exactU;
+      rows.push({i:i+1,f,exactU,belowMin: exactU < minU, height: exactU*U});
+    }
+    const actualH = L + sumU * U;
+    const stackError = actualH - H;
+    const okSum = Math.abs(sumF-1) < 0.00001;
+    const okError = Math.abs(stackError) < 0.001;
+    const belowAny = rows.some(r=>r.belowMin);
+    $('status').className = 'pill ' + (okSum && okError && !belowAny ? 'good' : (belowAny || !okSum ? 'bad' : 'warn'));
+    $('status').textContent = okSum ? (belowAny ? 'Below 2U warning' : (okError ? 'Exact / valid' : 'Check inputs')) : 'Fractions do not add to 1.0';
+    $('summary').textContent = `Actual stack height: ${fmt(actualH,2)} mm`;
+    $('summarySub').innerHTML = `Target ${fmt(H,2)} mm · Full-height input ${fmt(Umax)}U · Stack error <span class="${okError?'good':'bad'}">${fmt(stackError,4)} mm</span>`;
+    $('resultRows').innerHTML = rows.map(r=>`<tr><td>${r.i}</td><td>${fractionLabel(r.f)} <span class="small">(${fmt(r.f,4)})</span></td><td class="mono"><b>${fmt(r.exactU)}U</b></td><td>${fmt(r.height,3)} mm</td><td>${r.belowMin?'<span class="bad">Below minimum 2U</span>':'<span class="good">OK</span>'}</td><td><button class="copy" data-copy="${fmt(r.exactU)}">Copy</button></td></tr>`).join('');
+    document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy));
+    renderBar(rows);
+    runTests();
+  }
+  function renderBar(rows){
+    const total = rows.reduce((a,r)=>a+r.f,0) || 1;
+    $('bar').innerHTML = rows.map((r,i)=>`<div class="barSeg" style="width:${(r.f/total*100).toFixed(3)}%; background:${colors[i%colors.length]}">${fractionLabel(r.f)}</div>`).join('');
+  }
+  function validateCase(name, fracs, H=75.6, U=7, L=4.4){
+    const Umax=(H-L)/U;
+    const uValues = fracs.map(f=>Umax*f);
+    const actual = L + uValues.reduce((a,b)=>a+b,0)*U;
+    const pass = Math.abs(actual-H)<0.0001;
+    return `<tr><td>${name}</td><td class="mono">${uValues.map(x=>fmt(x)+'U').join(' + ')}</td><td class="${pass?'good':'bad'}">${pass?'PASS':'FAIL'} ${fmt(actual,2)} mm</td></tr>`;
+  }
+  function runTests(){
+    const cases = [
+      ['1× Full',[1]],
+      ['2× Half',[.5,.5]],
+      ['4× Quarter',[.25,.25,.25,.25]],
+      ['¾ + ¼',[.75,.25]],
+      ['½ + ¼ + ¼',[.5,.25,.25]],
+      ['⅔ + ⅓',[.6666666667,.3333333333]],
+      ['⅓ + ⅓ + ⅓',[.3333333333,.3333333333,.3333333333]]
+    ];
+    $('tests').innerHTML = cases.map(c=>validateCase(c[0],c[1])).join('');
+  }
+  document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{ splits=b.dataset.preset.split(',').map(Number).filter(x=>x>0); renderSplits(); calculate(); });
+  $('addSplit').onclick=()=>{ splits.push(0.25); renderSplits(); calculate(); };
+  $('normalize').onclick=()=>{ const s=splits.reduce((a,b)=>a+b,0); if(s>0) splits=splits.map(x=>x/s); renderSplits(); calculate(); };
+  ['targetHeight','unitHeight','lipHeight','minU','displayDecimals'].forEach(id=>$(id).addEventListener('input', calculate));
+  $('calc').onclick=calculate;
+  renderSplits(); calculate();
+})();
+</script>
+</body>
+</html>
